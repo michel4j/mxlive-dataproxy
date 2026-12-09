@@ -21,6 +21,8 @@ USER_ROOT = getattr(settings, 'USER_ROOT', '/users')            # where to find 
 SUBSTITUTE_DIRS = getattr(settings, 'SUBSTITUTE_DIRS', [])      # list of directories that are equivalent to the download
 CACHE_DIR = getattr(settings, 'DOWNLOAD_CACHE_DIR', '/cache')
 FRONTEND = getattr(settings, 'DOWNLOAD_FRONTEND', 'xsendfile')
+FRAME_COLORMAP = getattr(settings, 'DOWNLOAD_FRAME_COLORMAP', 'Greys')
+THUMBNAIL_SIZE = getattr(settings, 'DOWNLOAD_THUMBNAIL_SIZE', 256)
 
 BRIGHTNESS = {
     'xl': 0.2,
@@ -189,6 +191,33 @@ class SendFrame(View):
                     if not cache_image.parent.exists():
                         cache_image.parent.mkdir(parents=True, exist_ok=True)
                     utils.create_png(frame_path, cache_image, BRIGHTNESS.get(brightness, 0.0))
+                    return send_raw_file(request, cache_image)
+            return send_raw_file(request, utils.get_missing_frame())
+
+
+class SendThumbnail(View):
+
+    def get(self, request, *args, **kwargs):
+        key = kwargs.get('key')
+        path = kwargs.get('path')
+
+        directory = utils.get_download_path(key)
+        cache_image = Path(CACHE_DIR) / key / clean_path(PurePath(path).stem) / f'thumbnail.png'
+        if cache_image.exists():
+            return send_raw_file(request, cache_image)
+        elif not directory:
+            return send_raw_file(request, utils.get_missing_frame())
+        else:
+            frame_paths = make_alternates(Path(directory).absolute() / path)
+
+            for frame_path in frame_paths:
+                if frame_path.exists() or re.match(r'\d+', frame_path.name):
+                    if not cache_image.parent.exists():
+                        cache_image.parent.mkdir(parents=True, exist_ok=True)
+                    utils.create_png(
+                        frame_path, cache_image, brightness=0.0,
+                        resolution=(THUMBNAIL_SIZE, THUMBNAIL_SIZE), cmap=FRAME_COLORMAP
+                    )
                     return send_raw_file(request, cache_image)
             return send_raw_file(request, utils.get_missing_frame())
 

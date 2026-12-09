@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from pathlib import Path
+
 import mxio
 from django.conf import settings
 from django.shortcuts import get_object_or_404
@@ -9,6 +13,8 @@ import numpy
 import matplotlib
 import shutil
 
+matplotlib.use('Agg')
+
 from mxio import read_image, DataSet
 from skimage import measure, exposure
 from skimage.util import img_as_float
@@ -16,6 +22,7 @@ from skimage.morphology import disk, dilation
 from matplotlib import pyplot as plt
 
 
+GAMMA = 0.1
 MAX_PERCENTILE = 99.985
 GAMMA = 0.4
 GAIN = 5
@@ -83,7 +90,7 @@ def frame_to_png(path, filename, brightness=0.0, size=SIZE, cmap='gist_yarg'):
     fig.set_size_inches(h / dpi, w / dpi)
 
     # Add an axes that covers the entire figure (0 to 1 in width and height)
-    ax = plt.Axes(fig, [0., 0., 1., 1.])
+    ax = plt.Axes(fig, (0., 0., 1., 1.))
     ax.set_axis_off()
     fig.add_axes(ax)
 
@@ -96,7 +103,13 @@ def frame_to_png(path, filename, brightness=0.0, size=SIZE, cmap='gist_yarg'):
     plt.close()
 
 
-def create_png(filename: str, output: str, brightness: float, resolution=(1024, 1024)):
+def create_png(
+        filename: Path | str,
+        output: Path | str,
+        brightness: float,
+        resolution=(1024, 1024),
+        cmap=FRAME_COLORMAP
+    ):
     """
     Generate png in output using filename as input with specified brightness
     and resolution. default resolution is 1024x1024
@@ -105,14 +118,17 @@ def create_png(filename: str, output: str, brightness: float, resolution=(1024, 
     :param output: PNG Image Filename
     :param brightness: float, gamma adjustment factor [-0.2 ... 0.2]
     :param resolution: output size
+    :param cmap: Colurmap to use for rendering
     :return: PNG Image file name
     """
+    output = Path(output)
+    filename = Path(filename)
 
-    dir_name = os.path.dirname(output)
-    if not os.path.exists(dir_name) and dir_name != '':
-        os.makedirs(dir_name)
+    parent_dir = output.parent
+    if not parent_dir.exists() and parent_dir.is_dir():
+        parent_dir.mkdir(parents=True, exist_ok=True)
     size = min(resolution)
-    frame_to_png(filename, output, brightness, size=size, cmap=FRAME_COLORMAP)
+    frame_to_png(filename, output, brightness, size=size, cmap=cmap)
 
 
 def get_missing_image(src='frame-missing.png'):
