@@ -1,13 +1,12 @@
 import os
 import re
-import json
 import mimetypes
 import subprocess
 from pathlib import Path, PurePath
 
 from django import http
 from django.conf import settings
-from django.http import HttpResponse, StreamingHttpResponse, JsonResponse
+from django.http import HttpResponse, StreamingHttpResponse, JsonResponse, FileResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
@@ -93,7 +92,7 @@ def send_raw_file(request, full_path, attachment=False):
     file_path = Path(full_path)
 
     if not file_path.exists():
-        logger.warning("Path not found: {}".format(file_path))
+        logger.warning(f"Path not found: {file_path}")
         return http.HttpResponseNotFound()
 
     content_type = get_content_type(file_path)
@@ -101,13 +100,14 @@ def send_raw_file(request, full_path, attachment=False):
     if FRONTEND == "xsendfile":
         response = HttpResponse()
         response['X-Sendfile'] = str(file_path)
+        response['Content-Type'] = content_type
         if attachment:
             response['Content-Disposition'] = f'attachment; filename={file_path.name}'
 
     elif FRONTEND == "xaccelredirect":
         response = HttpResponse()
         response['X-Accel-Redirect'] = str(file_path)
-
+        response['Content-Type'] = content_type
         if attachment:
             response['Content-Disposition'] = 'attachment; filename=%s' % os.path.basename(file_path)
 
@@ -116,9 +116,10 @@ def send_raw_file(request, full_path, attachment=False):
         path = file_path.name
 
         # "Serving file %s in directory %s through django static serve." % (path, dirname)
-        response = serve(request, path, dirname)
 
-    response['Content-Type'] = content_type
+        response = serve(request, path, dirname)
+        response['Content-Type'] = content_type
+
     return response
 
 
